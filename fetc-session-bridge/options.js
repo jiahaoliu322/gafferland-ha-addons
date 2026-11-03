@@ -47,7 +47,7 @@ function readBaseUrl() {
     showMsg(
       urlMsg,
       "error",
-      "這個網址不在擴充功能允許的網域內(目前只允許 admin.gafferland.com),請改回預設網址。"
+      "這個網址不在擴充功能允許的網域內(目前只允許 admin.gafferland.com、beta.gafferland.com),請改回預設網址。"
     );
     return null;
   }

@@ -8,8 +8,8 @@ const ROOT = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const manifest = JSON.parse(read('manifest.json'));
 
-test('manifest:version 2.3.0、權限清單(無 alarms、無 downloads、2.3.0 起無 clipboardWrite)、background service worker', () => {
-  assert.equal(manifest.version, '2.3.0');
+test('manifest:version 2.3.1、權限清單(無 alarms、無 downloads、2.3.0 起無 clipboardWrite)、background service worker', () => {
+  assert.equal(manifest.version, '2.3.1');
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual([...manifest.permissions].sort(), ['cookies', 'scripting', 'storage', 'tabs']);
   assert.ok(!manifest.permissions.includes('clipboardWrite'), 'clipboardWrite 只為舊中繼「複製 Cookie 字串」存在');
@@ -20,7 +20,7 @@ test('manifest:version 2.3.0、權限清單(無 alarms、無 downloads、2.3.0 �
 });
 
 test('manifest:host_permissions 保留遠通與站台網域,不含 vercel.app', () => {
-  assert.deepEqual(manifest.host_permissions, ['https://*.fetc.net.tw/*', 'https://admin.gafferland.com/*']);
+  assert.deepEqual(manifest.host_permissions, ['https://*.fetc.net.tw/*', 'https://admin.gafferland.com/*', 'https://beta.gafferland.com/*']);
 });
 
 test('預設站台網址在 host_permissions 內', () => {
