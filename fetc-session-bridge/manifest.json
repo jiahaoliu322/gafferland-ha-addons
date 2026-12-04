@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Gafferland eTag Session",
-  "version": "2.3.1",
-  "description": "遠通電收會員區的 eTag 通行明細與收款憑證,由員工按「執行」時在這台電腦已登入的遠通分頁內代為查詢通行明細，交回 Gafferland 站台計算金額（平常不自動連線；收款憑證請在網站匯入遠通 PDF）。",
+  "version": "2.4.0",
+  "description": "遠通電收會員區的 eTag 通行明細與收款憑證,由員工按「執行」時在這台電腦已登入的遠通分頁內代為查詢通行明細，交回 Gafferland 站台計算金額（平常不自動連線；收款憑證請在網站匯入遠通 PDF）。另在實名認證審核頁按下時，把欄位帶進戶政司查詢頁（不讀取查詢結果）。",
   "permissions": [
     "cookies",
     "scripting",
@@ -12,7 +12,18 @@
   "host_permissions": [
     "https://*.fetc.net.tw/*",
     "https://admin.gafferland.com/*",
-    "https://beta.gafferland.com/*"
+    "https://beta.gafferland.com/*",
+    "https://www.ris.gov.tw/apply-idCard/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://admin.gafferland.com/kyc-review*",
+        "https://beta.gafferland.com/kyc-review*"
+      ],
+      "js": ["ris-bridge.js"],
+      "run_at": "document_start"
+    }
   ],
   "background": {
     "service_worker": "background.js"

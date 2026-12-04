@@ -8,8 +8,8 @@ const ROOT = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const manifest = JSON.parse(read('manifest.json'));
 
-test('manifest:version 2.3.1、權限清單(無 alarms、無 downloads、2.3.0 起無 clipboardWrite)、background service worker', () => {
-  assert.equal(manifest.version, '2.3.1');
+test('manifest:version 2.4.0、權限清單(無 alarms、無 downloads、2.3.0 起無 clipboardWrite)、background service worker', () => {
+  assert.equal(manifest.version, '2.4.0');
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual([...manifest.permissions].sort(), ['cookies', 'scripting', 'storage', 'tabs']);
   assert.ok(!manifest.permissions.includes('clipboardWrite'), 'clipboardWrite 只為舊中繼「複製 Cookie 字串」存在');
@@ -20,7 +20,17 @@ test('manifest:version 2.3.1、權限清單(無 alarms、無 downloads、2.3.0 �
 });
 
 test('manifest:host_permissions 保留遠通與站台網域,不含 vercel.app', () => {
-  assert.deepEqual(manifest.host_permissions, ['https://*.fetc.net.tw/*', 'https://admin.gafferland.com/*', 'https://beta.gafferland.com/*']);
+  // 2.4.0(KYC-RIS b4):加戶政司查詢頁(只開 /apply-idCard/ 底下,供審核頁按下時把欄位帶進去)
+  assert.deepEqual(manifest.host_permissions, ['https://*.fetc.net.tw/*', 'https://admin.gafferland.com/*', 'https://beta.gafferland.com/*', 'https://www.ris.gov.tw/apply-idCard/*']);
+});
+
+test('2.4.0:content_scripts 只有一組——只在 admin／beta 的 /kyc-review 跑 ris-bridge.js;description 補審核頁帶入說明', () => {
+  assert.equal(manifest.content_scripts.length, 1);
+  const cs = manifest.content_scripts[0];
+  assert.deepEqual(cs.matches, ['https://admin.gafferland.com/kyc-review*', 'https://beta.gafferland.com/kyc-review*']);
+  assert.deepEqual(cs.js, ['ris-bridge.js']);
+  assert.ok(fs.existsSync(path.join(ROOT, 'ris-bridge.js')));
+  assert.match(manifest.description, /另在實名認證審核頁按下時，把欄位帶進戶政司查詢頁（不讀取查詢結果）。$/);
 });
 
 test('預設站台網址在 host_permissions 內', () => {
@@ -113,7 +123,7 @@ test('C2:agent-core／background 不直接 fetch 遠通;token 不進 log', () =>
 });
 
 test('公開 repo:擴充功能目錄零密鑰樣式', () => {
-  for (const f of ['agent-core.js', 'background.js', 'options.js', 'popup.js', 'manifest.json']) {
+  for (const f of ['agent-core.js', 'background.js', 'ris-bridge.js', 'options.js', 'popup.js', 'manifest.json']) {
     const src = read(f);
     assert.ok(!/(sk-[A-Za-z0-9]{20,}|Bearer\s+[A-Za-z0-9._-]{20,}|FETC_P=[A-Za-z0-9]{8,})/.test(src), `${f} 疑似密鑰`);
   }
@@ -197,10 +207,11 @@ function callArgs(src, re) {
   return out;
 }
 const TAB_NAV_RE = /(?:tabs|windows)\s*\.\s*(?:create|update)\s*\(/g;
-function badTabNavs(src) {
-  return callArgs(src, new RegExp(TAB_NAV_RE.source, 'g')).filter(
-    (a) => !/\burl\s*:\s*(?:GflAgentCore\.)?FETC_MEMBER_URL\b/.test(a) || (a.match(/\burl\b/g) || []).length !== 1
-  );
+// allowed:允許的網址常數名。2.4.0(KYC-RIS b4):background.js 的 ris-fill 另允許 RIS_URL(戶政司查詢頁;其他檔案仍只准 FETC_MEMBER_URL)
+function badTabNavs(src, allowed) {
+  const names = (allowed || ['FETC_MEMBER_URL']).join('|');
+  const okUrl = new RegExp('\\burl\\s*:\\s*(?:GflAgentCore\\.)?(?:' + names + ')\\b');
+  return callArgs(src, new RegExp(TAB_NAV_RE.source, 'g')).filter((a) => !okUrl.test(a) || (a.match(/\burl\b/g) || []).length !== 1);
 }
 
 test('b8⑦:agent-core.js＋background.js 原始碼禁字全無', () => {
@@ -211,7 +222,11 @@ test('b8⑦:所有 tabs.create／tabs.update／windows.create 的 url 只能是 
   assert.equal(require('../agent-core').FETC_MEMBER_URL, 'https://www.fetc.net.tw/Member');
   const core = read('agent-core.js');
   assert.ok(callArgs(core, new RegExp(TAB_NAV_RE.source, 'g')).length >= 2, '掃不到 openTab 的建立呼叫(掃描器壞了?)');
-  for (const f of ['agent-core.js', 'background.js']) assert.deepEqual(badTabNavs(read(f)), [], f);
+  assert.deepEqual(badTabNavs(read('agent-core.js')), [], 'agent-core.js');
+  assert.deepEqual(badTabNavs(read('background.js'), ['FETC_MEMBER_URL', 'RIS_URL']), [], 'background.js');
+  assert.ok(badTabNavs(read('background.js')).length >= 1, 'background.js 的 RIS_URL 開分頁確實被掃到(掃描器沒壞)');
+  assert.deepEqual(badTabNavs('chrome.tabs.create({ url: RIS_URL, active: true })', ['FETC_MEMBER_URL', 'RIS_URL']), []);
+  assert.equal(badTabNavs('chrome.tabs.create({ url: RIS_URL, active: true })').length, 1);
   // 掃描器自測
   assert.deepEqual(badTabNavs('chrome.tabs.create({ url: FETC_MEMBER_URL, active: false })'), []);
   assert.equal(badTabNavs("chrome.tabs.update(id, { url: FETC_ORIGIN + '/x' })").length, 1);
